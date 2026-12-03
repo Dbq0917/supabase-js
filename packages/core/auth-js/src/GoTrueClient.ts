@@ -64,7 +64,7 @@ import {
   validateExp,
   validatePKCEFlowId,
 } from './lib/helpers'
-import { memoryLocalStorageAdapter } from './lib/local-storage'
+import { createDualStorage, memoryLocalStorageAdapter } from './lib/local-storage'
 import { LockAcquireTimeoutError, navigatorLock } from './lib/locks'
 import { polyfillGlobalThis } from './lib/polyfills'
 import { version } from './lib/version'
@@ -198,7 +198,7 @@ polyfillGlobalThis() // Make "globalThis" available
 
 const DEFAULT_OPTIONS: Omit<
   Required<GoTrueClientOptions>,
-  'fetch' | 'storage' | 'userStorage' | 'lock'
+  'fetch' | 'storage' | 'userStorage' | 'secondaryStorage' | 'lock'
 > = {
   url: GOTRUE_URL,
   storageKey: STORAGE_KEY,
@@ -297,6 +297,14 @@ export default class GoTrueClient {
    * @experimental
    */
   protected userStorage: SupportedStorage | null = null
+  /**
+   * The second storage medium paired with `storage` via the dual-storage
+   * reconciliation adapter when `secondaryStorage` is supplied. Kept as a
+   * field so tests and diagnostics can inspect the wiring.
+   *
+   * @experimental
+   */
+  protected secondaryStorage: SupportedStorage | null = null
   protected memoryStorage: { [key: string]: string } | null = null
   protected stateChangeEmitters: Map<string | symbol, Subscription> = new Map()
   protected autoRefreshTicker: ReturnType<typeof setInterval> | null = null
@@ -528,6 +536,15 @@ export default class GoTrueClient {
 
       if (settings.userStorage) {
         this.userStorage = settings.userStorage
+      }
+
+      if (settings.secondaryStorage) {
+        // Reconcile the primary storage (explicit `storage`, the browser's
+        // localStorage, or the in-memory fallback) with the second medium.
+        // The composed adapter reads newest-first with backfill, mirrors
+        // writes to both sides, and removes from both sides on sign out.
+        this.secondaryStorage = settings.secondaryStorage
+        this.storage = createDualStorage(this.storage, settings.secondaryStorage)
       }
     } else {
       this.memoryStorage = {}

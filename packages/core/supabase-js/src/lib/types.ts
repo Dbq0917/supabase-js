@@ -193,6 +193,17 @@ export type SupabaseClientOptions<SchemaName> = {
      */
     userStorage?: SupabaseAuthClientOptions['userStorage']
     /**
+     * A second storage medium reconciled with `storage` (or the default
+     * browser `localStorage`). The auth client composes the two backends
+     * into a dual-storage adapter: reads take the newer entry and backfill
+     * the stale side, writes mirror to both sides, and sign-out clears both
+     * sides. Use this to keep a request-cookie store (server) and
+     * `localStorage` (browser) in sync across SSR and renewal.
+     *
+     * @experimental
+     */
+    secondaryStorage?: SupabaseAuthClientOptions['secondaryStorage']
+    /**
      * OAuth flow to use - defaults to implicit flow. PKCE is recommended for mobile and server-side applications.
      */
     flowType?: SupabaseAuthClientOptions['flowType']

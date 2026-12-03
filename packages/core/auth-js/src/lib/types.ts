@@ -119,6 +119,28 @@ export type GoTrueClientOptions = {
    * @experimental
    */
   userStorage?: SupportedStorage
+  /**
+   * A second storage medium reconciled with `storage` (or the default
+   * `localStorage`/memory adapter). When provided, the client wraps the two
+   * backends in a dual-storage adapter: every read returns the newer of the
+   * two entries and backfills the stale side, every write is mirrored to
+   * both sides, and removal (sign out) clears both sides.
+   *
+   * This is intended for isomorphic setups that keep a request-cookie store
+   * on the server and `localStorage` in the browser — for example passing a
+   * cookie-backed adapter here alongside the default browser storage. The
+   * server-side adapter only needs to read cookies from the incoming request;
+   * conflict resolution always prefers the entry with the later token
+   * issuance, so an older cookie copy can never overwrite a token that was
+   * just renewed in the browser.
+   *
+   * For full control, compose the adapter yourself with
+   * `createDualStorage(storage, secondaryStorage)` and pass the result as
+   * `storage` instead.
+   *
+   * @experimental
+   */
+  secondaryStorage?: SupportedStorage
   /* A custom fetch implementation. */
   fetch?: Fetch
   /* If set to 'pkce' PKCE flow. Defaults to the 'implicit' flow otherwise */

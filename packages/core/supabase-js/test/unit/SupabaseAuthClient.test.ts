@@ -1,4 +1,4 @@
-import { GoTrueClient } from '@supabase/auth-js'
+import { GoTrueClient, memoryLocalStorageAdapter } from '@supabase/auth-js'
 import { SupabaseAuthClient } from '../../src/lib/SupabaseAuthClient'
 import SupabaseClient from '../../src/SupabaseClient'
 import { DEFAULT_HEADERS } from '../../src/lib/constants'
@@ -79,6 +79,49 @@ test('createClient should accept auth.lockAcquireTimeout and wire it to auth cli
     auth: { lockAcquireTimeout: 30_000 },
   })
   expect((supa.auth as unknown as { lockAcquireTimeout: number }).lockAcquireTimeout).toBe(30_000)
+})
+
+test('_initSupabaseAuthClient should pass through secondaryStorage and reconcile the pair', async () => {
+  const client = new SupabaseClient('https://example.supabase.com', 'supabaseKey')
+  const primary = memoryLocalStorageAdapter()
+  const secondary = memoryLocalStorageAdapter()
+  const authClient = client['_initSupabaseAuthClient'](
+    {
+      ...authSettings,
+      storageKey: 'sb-dual-storage-passthrough',
+      storage: primary,
+      secondaryStorage: secondary,
+      skipAutoInitialize: true,
+    },
+    undefined,
+    undefined
+  )
+
+  expect((authClient as unknown as { secondaryStorage: unknown }).secondaryStorage).toBe(secondary)
+  const wiredStorage = (
+    authClient as unknown as { storage: { getItem: (k: string) => Promise<string | null> } }
+  ).storage
+  expect(wiredStorage).not.toBe(primary)
+
+  // An entry present only on the secondary side is read through the wired
+  // dual adapter and backfilled to the primary side.
+  await secondary.setItem('sb-dual-storage-passthrough', '{"access_token":"fresh"}')
+  await expect(wiredStorage.getItem('sb-dual-storage-passthrough')).resolves.toBe(
+    '{"access_token":"fresh"}'
+  )
+  expect(await primary.getItem('sb-dual-storage-passthrough')).toBe('{"access_token":"fresh"}')
+})
+
+test('createClient should accept auth.secondaryStorage and wire it to the auth client', () => {
+  const secondary = memoryLocalStorageAdapter()
+  const supa = new SupabaseClient('https://example.supabase.com', 'supabaseKey', {
+    auth: {
+      storageKey: 'sb-dual-storage-create-client',
+      secondaryStorage: secondary,
+      skipAutoInitialize: true,
+    },
+  })
+  expect((supa.auth as unknown as { secondaryStorage: unknown }).secondaryStorage).toBe(secondary)
 })
 
 test('createClient should accept auth.skipAutoInitialize and wire it to auth client', async () => {

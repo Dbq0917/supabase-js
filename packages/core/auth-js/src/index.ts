@@ -11,3 +11,10 @@ export {
   internals as lockInternals,
   processLock,
 } from './lib/locks'
+export {
+  memoryLocalStorageAdapter,
+  createDualStorage,
+  createDualStorageAdapter,
+  getStorageEntryTimestamp,
+} from './lib/local-storage'
+export type { CreateDualStorageOptions, DualStorageCompare } from './lib/local-storage'
